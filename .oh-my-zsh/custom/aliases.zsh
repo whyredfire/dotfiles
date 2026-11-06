@@ -7,6 +7,9 @@ alias kns='kubectl config set-context --current --namespace'
 alias kx=kubectx
 alias ks=kubeseal -o yaml
 
+# terraform
+alias tf=terraform
+
 # miscellaneous
 alias c=clear
 alias ff=fastfetch
