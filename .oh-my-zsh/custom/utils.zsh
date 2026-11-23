@@ -6,3 +6,4 @@ _utils() { PYTHONPATH="$UTILS_DIR/src" uv run --project "$UTILS_DIR" -m "scripts
 alias dud="_utils docker_update_digests"
 alias uvup="_utils uv_upgrade_all"
 alias gha="_utils gha_versions"
+alias reqs="_utils requirements_txt"

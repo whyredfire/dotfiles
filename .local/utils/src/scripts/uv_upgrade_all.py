@@ -18,6 +18,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
+from common.pyproject import strings, table
+
 REQ = re.compile(
     r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(\[[^\]]*\])?\s*([^;]*?)\s*(?:;\s*(.+?))?\s*$"
 )
@@ -43,16 +45,6 @@ def unpin(req: str) -> tuple[str, str] | None:
         return None
     name, extras, marker = m[1], m[2] or "", m[4]
     return name, f"{name}{extras}" + (f"; {marker}" if marker else "")
-
-
-def table(data: dict[str, object], key: str) -> dict[str, object]:
-    value = data.get(key)
-    return cast(dict[str, object], value) if isinstance(value, dict) else {}
-
-
-def strings(value: object) -> list[str]:
-    items = cast(list[object], value) if isinstance(value, list) else []
-    return [i for i in items if isinstance(i, str)]  # skips {include-group = ...}
 
 
 def sections(data: dict[str, object]) -> list[Section]:
