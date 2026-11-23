@@ -1,2 +1,5 @@
 # tmux modules
 .config/tmux/modules
+
+# python
+__pycache__/

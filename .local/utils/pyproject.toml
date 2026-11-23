@@ -1,0 +1,26 @@
+[project]
+name = "utils"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+authors = [
+    { name = "Karan Parashar", email = "whyredfire@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.40.2",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.basedpyright]
+extraPaths = ["src"]
