@@ -13,3 +13,5 @@
 	name = Karan Parashar
 [commit]
 	verbose = true
+[init]
+	defaultBranch = main
