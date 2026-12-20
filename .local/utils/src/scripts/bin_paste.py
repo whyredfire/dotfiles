@@ -1,41 +1,44 @@
 """Publish a file (or stdin) to https://bin.whyredfire.dev and print its link.
 
 Only the link goes to stdout, so `pb file | pbcopy` copies it. In a browser, add an extension
-to the link (<link>.py) for syntax highlighting, or /raw for plain text.
-Note: content that is just a URL is turned into a short link instead of a paste.
+to the link (<link>.py) to change syntax highlighting, or put /raw/ before the id for plain text.
 """
 
 import argparse
-import subprocess
+import json
 import sys
+import urllib.error
+import urllib.request
 from pathlib import Path
 
-BIN = "https://bin.whyredfire.dev/"
+BIN = "https://bin.whyredfire.dev"
 
 
 def warn(msg: str) -> None:
     print(f"warning: {msg}", file=sys.stderr)
 
 
-def expiry(value: str) -> str:
-    if value == "never" or (value.isdigit() and int(value) > 0):
-        return value
-    raise argparse.ArgumentTypeError("must be a positive number of seconds or 'never'")
+def expiry(value: str) -> int:
+    if value.isdigit() and int(value) > 0:
+        return int(value)
+    raise argparse.ArgumentTypeError("must be a positive number of seconds")
 
 
-def curl_cmd(expires: str | None) -> list[str]:
-    # the content goes in on stdin (file=@-), so odd file names can't break curl's -F parsing
-    cmd = ["curl", "-sS", "--fail-with-body", "-F", "file=@-"]
+def payload(text: str, extension: str | None, expires: int | None) -> bytes:
+    # wastebin's JSON API; a missing "expires" means the paste never expires
+    entry: dict[str, str | int] = {"text": text}
+    if extension:
+        entry["extension"] = extension
     if expires:
-        cmd += ["--form-string", f"expires_in={expires}"]
-    return [*cmd, BIN]
+        entry["expires"] = expires
+    return json.dumps(entry).encode()
 
 
 class Args(argparse.Namespace):
     def __init__(self) -> None:
         super().__init__()
         self.file: str = "-"
-        self.expires: str | None = None
+        self.expires: int | None = None
 
 
 def main() -> int:
@@ -49,7 +52,7 @@ def main() -> int:
         "-e",
         "--expires",
         type=expiry,
-        help="expire after this many seconds, or 'never' (default: the server's)",
+        help="expire after this many seconds (default: never)",
     )
     args = parser.parse_args(namespace=Args())
 
@@ -67,15 +70,30 @@ def main() -> int:
     if not data:
         warn("nothing to publish: the input is empty")
         return 1
-
-    result = subprocess.run(
-        curl_cmd(args.expires), input=data, capture_output=True, check=False
-    )
-    if result.returncode != 0:
-        detail = (result.stdout + result.stderr).decode(errors="replace").strip()
-        warn(f"upload failed: {detail}")
+    try:
+        text = data.decode()
+    except UnicodeDecodeError:
+        warn("only text can be published: the input is not valid UTF-8")
         return 1
-    print(result.stdout.decode().strip())
+    # let a file's suffix pick the highlighting; otherwise the server guesses
+    extension = Path(args.file).suffix.lstrip(".") if args.file != "-" else None
+
+    req = urllib.request.Request(
+        f"{BIN}/",
+        data=payload(text, extension, args.expires),
+        headers={"Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:  # pyright: ignore[reportAny]
+            reply: dict[str, str] = json.loads(resp.read())  # pyright: ignore[reportAny]
+            path = reply["path"]
+    except urllib.error.HTTPError as e:
+        warn(f"upload failed: {e.code} {e.read().decode(errors='replace').strip()}")
+        return 1
+    except urllib.error.URLError as e:
+        warn(f"upload failed: {e.reason}")
+        return 1
+    print(BIN + path)
     return 0
 
 
